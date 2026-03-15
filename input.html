@@ -1,0 +1,590 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>PR-Puls — Ihre Stimme zählt</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <style>
+    /* ── Reset & Base ────────────────────────────── */
+    *, *::before, *::after { margin: 0; padding: 0; box-sizing: border-box; }
+
+    :root {
+      --bg: #0a0a0f;
+      --surface: #13131a;
+      --card: rgba(255,255,255,0.04);
+      --border: rgba(255,255,255,0.08);
+      --text: #e8e8ed;
+      --text-dim: #8a8a9a;
+      --accent: #6c5ce7;
+      --accent-glow: rgba(108,92,231,0.35);
+      --green: #00cec9;
+      --amber: #fdcb6e;
+      --rose: #e17055;
+      --radius: 20px;
+      --transition: 0.4s cubic-bezier(0.25, 0.46, 0.45, 0.94);
+    }
+
+    html, body {
+      height: 100%;
+      font-family: 'Inter', -apple-system, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      overflow: hidden;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    /* ── Background Ambience ─────────────────────── */
+    body::before {
+      content: '';
+      position: fixed;
+      inset: 0;
+      background:
+        radial-gradient(ellipse 80% 60% at 20% 10%, rgba(108,92,231,0.12) 0%, transparent 60%),
+        radial-gradient(ellipse 60% 50% at 80% 90%, rgba(0,206,201,0.08) 0%, transparent 60%);
+      pointer-events: none;
+      z-index: 0;
+    }
+
+    /* ── Wizard Container ────────────────────────── */
+    .wizard {
+      position: relative;
+      width: 100%;
+      height: 100%;
+      z-index: 1;
+    }
+
+    /* ── Slide ────────────────────────────────────── */
+    .slide {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 3rem;
+      opacity: 0;
+      transform: translateX(80px);
+      pointer-events: none;
+      transition: opacity 0.5s ease, transform 0.5s ease;
+    }
+
+    .slide.active {
+      opacity: 1;
+      transform: translateX(0);
+      pointer-events: auto;
+    }
+
+    .slide.exit-left {
+      opacity: 0;
+      transform: translateX(-80px);
+      pointer-events: none;
+    }
+
+    /* ── Progress Bar ────────────────────────────── */
+    .progress-bar {
+      position: fixed;
+      top: 0;
+      left: 0;
+      height: 4px;
+      background: linear-gradient(90deg, var(--accent), var(--green));
+      border-radius: 0 2px 2px 0;
+      transition: width 0.6s cubic-bezier(0.25, 0.46, 0.45, 0.94);
+      z-index: 10;
+      box-shadow: 0 0 20px var(--accent-glow);
+    }
+
+    /* ── Step Indicator ──────────────────────────── */
+    .step-indicator {
+      position: fixed;
+      top: 2rem;
+      right: 2.5rem;
+      font-size: 0.9rem;
+      font-weight: 600;
+      color: var(--text-dim);
+      letter-spacing: 0.1em;
+      z-index: 10;
+    }
+
+    /* ── Logo / Branding ─────────────────────────── */
+    .brand {
+      position: fixed;
+      top: 2rem;
+      left: 2.5rem;
+      display: flex;
+      align-items: center;
+      gap: 0.6rem;
+      z-index: 10;
+    }
+
+    .brand-dot {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      background: var(--accent);
+      box-shadow: 0 0 12px var(--accent-glow);
+      animation: pulse-dot 2s ease-in-out infinite;
+    }
+
+    @keyframes pulse-dot {
+      0%, 100% { opacity: 1; transform: scale(1); }
+      50% { opacity: 0.6; transform: scale(1.3); }
+    }
+
+    .brand-text {
+      font-weight: 700;
+      font-size: 1rem;
+      letter-spacing: 0.05em;
+      color: var(--text-dim);
+    }
+
+    /* ── Question Styling ────────────────────────── */
+    .question-icon {
+      font-size: 3.5rem;
+      margin-bottom: 1.5rem;
+      filter: drop-shadow(0 0 20px rgba(108,92,231,0.3));
+    }
+
+    .question-label {
+      font-size: 0.85rem;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.15em;
+      color: var(--accent);
+      margin-bottom: 0.8rem;
+    }
+
+    .question-text {
+      font-size: clamp(1.8rem, 4vw, 2.8rem);
+      font-weight: 800;
+      text-align: center;
+      line-height: 1.3;
+      max-width: 700px;
+      margin-bottom: 3.5rem;
+      background: linear-gradient(135deg, #fff 30%, var(--text-dim));
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+    }
+
+    /* ── Answer Buttons ──────────────────────────── */
+    .answers {
+      display: flex;
+      gap: 1.2rem;
+      flex-wrap: wrap;
+      justify-content: center;
+      max-width: 900px;
+    }
+
+    .answer-btn {
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 0.5rem;
+      width: 240px;
+      height: 140px;
+      border: 1.5px solid var(--border);
+      border-radius: var(--radius);
+      background: var(--card);
+      backdrop-filter: blur(20px);
+      cursor: pointer;
+      transition: all var(--transition);
+      overflow: hidden;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+    }
+
+    .answer-btn::before {
+      content: '';
+      position: absolute;
+      inset: 0;
+      border-radius: var(--radius);
+      opacity: 0;
+      transition: opacity var(--transition);
+    }
+
+    .answer-btn .btn-icon {
+      font-size: 2rem;
+      z-index: 1;
+      transition: transform var(--transition);
+    }
+
+    .answer-btn .btn-label {
+      font-size: 1rem;
+      font-weight: 600;
+      z-index: 1;
+      color: var(--text);
+    }
+
+    /* ── Button Variants ─────────────────────────── */
+    .answer-btn.wichtig::before {
+      background: linear-gradient(135deg, rgba(0,206,201,0.15), rgba(0,206,201,0.05));
+    }
+    .answer-btn.wichtig:hover, .answer-btn.wichtig:active {
+      border-color: var(--green);
+      box-shadow: 0 0 40px rgba(0,206,201,0.15), inset 0 0 30px rgba(0,206,201,0.05);
+      transform: translateY(-4px) scale(1.02);
+    }
+    .answer-btn.wichtig:hover::before, .answer-btn.wichtig:active::before { opacity: 1; }
+    .answer-btn.wichtig:hover .btn-icon { transform: scale(1.15); }
+
+    .answer-btn.neutral::before {
+      background: linear-gradient(135deg, rgba(253,203,110,0.15), rgba(253,203,110,0.05));
+    }
+    .answer-btn.neutral:hover, .answer-btn.neutral:active {
+      border-color: var(--amber);
+      box-shadow: 0 0 40px rgba(253,203,110,0.15), inset 0 0 30px rgba(253,203,110,0.05);
+      transform: translateY(-4px) scale(1.02);
+    }
+    .answer-btn.neutral:hover::before, .answer-btn.neutral:active::before { opacity: 1; }
+    .answer-btn.neutral:hover .btn-icon { transform: scale(1.15); }
+
+    .answer-btn.unwichtig::before {
+      background: linear-gradient(135deg, rgba(225,112,85,0.15), rgba(225,112,85,0.05));
+    }
+    .answer-btn.unwichtig:hover, .answer-btn.unwichtig:active {
+      border-color: var(--rose);
+      box-shadow: 0 0 40px rgba(225,112,85,0.15), inset 0 0 30px rgba(225,112,85,0.05);
+      transform: translateY(-4px) scale(1.02);
+    }
+    .answer-btn.unwichtig:hover::before, .answer-btn.unwichtig:active::before { opacity: 1; }
+    .answer-btn.unwichtig:hover .btn-icon { transform: scale(1.15); }
+
+    /* ── Click Ripple ────────────────────────────── */
+    .answer-btn .ripple {
+      position: absolute;
+      border-radius: 50%;
+      background: rgba(255,255,255,0.25);
+      transform: scale(0);
+      animation: ripple-anim 0.6s ease-out;
+      pointer-events: none;
+    }
+
+    @keyframes ripple-anim {
+      to { transform: scale(4); opacity: 0; }
+    }
+
+    /* ── Thank You Screen ────────────────────────── */
+    .thankyou-icon {
+      font-size: 5rem;
+      margin-bottom: 1.5rem;
+      animation: thank-pop 0.6s cubic-bezier(0.68, -0.55, 0.27, 1.55);
+    }
+
+    @keyframes thank-pop {
+      0% { transform: scale(0); opacity: 0; }
+      100% { transform: scale(1); opacity: 1; }
+    }
+
+    .thankyou-title {
+      font-size: clamp(2rem, 5vw, 3.2rem);
+      font-weight: 800;
+      margin-bottom: 0.8rem;
+      background: linear-gradient(135deg, var(--green), var(--accent));
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+    }
+
+    .thankyou-sub {
+      font-size: 1.15rem;
+      color: var(--text-dim);
+      font-weight: 500;
+    }
+
+    /* ── Countdown Ring ──────────────────────────── */
+    .countdown-ring {
+      margin-top: 2.5rem;
+      width: 60px;
+      height: 60px;
+      position: relative;
+    }
+
+    .countdown-ring svg {
+      transform: rotate(-90deg);
+    }
+
+    .countdown-ring circle {
+      fill: none;
+      stroke-width: 3;
+      stroke-linecap: round;
+    }
+
+    .countdown-ring .track { stroke: var(--border); }
+
+    .countdown-ring .fill {
+      stroke: var(--accent);
+      stroke-dasharray: 163;
+      stroke-dashoffset: 0;
+      transition: stroke-dashoffset 1s linear;
+    }
+
+    .countdown-number {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 1.1rem;
+      font-weight: 700;
+      color: var(--text-dim);
+    }
+
+    /* ── Active/Pressed state for touch ──────────── */
+    .answer-btn:active {
+      transform: translateY(-2px) scale(0.98) !important;
+    }
+  </style>
+</head>
+<body>
+
+  <div class="brand">
+    <div class="brand-dot"></div>
+    <span class="brand-text">PR-PULS</span>
+  </div>
+
+  <div class="step-indicator" id="stepIndicator">1 / 3</div>
+  <div class="progress-bar" id="progressBar" style="width: 0%;"></div>
+
+  <div class="wizard" id="wizard">
+
+    <!-- ── Frage 1: Homeoffice ──────────────────── -->
+    <div class="slide active" data-step="0">
+      <div class="question-icon">🏠</div>
+      <div class="question-label">Frage 1 von 3</div>
+      <div class="question-text">Wie wichtig ist Ihnen die Möglichkeit zum Homeoffice?</div>
+      <div class="answers">
+        <button class="answer-btn wichtig" data-frage="homeoffice" data-wert="sehr_wichtig">
+          <span class="btn-icon">🟢</span>
+          <span class="btn-label">Sehr wichtig</span>
+        </button>
+        <button class="answer-btn neutral" data-frage="homeoffice" data-wert="neutral">
+          <span class="btn-icon">🟡</span>
+          <span class="btn-label">Neutral</span>
+        </button>
+        <button class="answer-btn unwichtig" data-frage="homeoffice" data-wert="unwichtig">
+          <span class="btn-icon">🔴</span>
+          <span class="btn-label">Unwichtig</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- ── Frage 2: IT-Ausstattung ─────────────── -->
+    <div class="slide" data-step="1">
+      <div class="question-icon">💻</div>
+      <div class="question-label">Frage 2 von 3</div>
+      <div class="question-text">Wie zufrieden sind Sie mit Ihrer IT-Ausstattung?</div>
+      <div class="answers">
+        <button class="answer-btn wichtig" data-frage="it_ausstattung" data-wert="sehr_zufrieden">
+          <span class="btn-icon">🟢</span>
+          <span class="btn-label">Sehr zufrieden</span>
+        </button>
+        <button class="answer-btn neutral" data-frage="it_ausstattung" data-wert="neutral">
+          <span class="btn-icon">🟡</span>
+          <span class="btn-label">Neutral</span>
+        </button>
+        <button class="answer-btn unwichtig" data-frage="it_ausstattung" data-wert="sehr_unzufrieden">
+          <span class="btn-icon">🔴</span>
+          <span class="btn-label">Sehr unzufrieden</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- ── Frage 3: Kantine ────────────────────── -->
+    <div class="slide" data-step="2">
+      <div class="question-icon">🍽️</div>
+      <div class="question-label">Frage 3 von 3</div>
+      <div class="question-text">Wie wichtig ist Ihnen ein gutes Kantinenangebot?</div>
+      <div class="answers">
+        <button class="answer-btn wichtig" data-frage="kantine" data-wert="sehr_wichtig">
+          <span class="btn-icon">🟢</span>
+          <span class="btn-label">Sehr wichtig</span>
+        </button>
+        <button class="answer-btn neutral" data-frage="kantine" data-wert="neutral">
+          <span class="btn-icon">🟡</span>
+          <span class="btn-label">Neutral</span>
+        </button>
+        <button class="answer-btn unwichtig" data-frage="kantine" data-wert="unwichtig">
+          <span class="btn-icon">🔴</span>
+          <span class="btn-label">Unwichtig</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- ── Danke Screen ────────────────────────── -->
+    <div class="slide" data-step="3" id="thankyouSlide">
+      <div class="thankyou-icon">✅</div>
+      <div class="thankyou-title">Vielen Dank!</div>
+      <div class="thankyou-sub">Ihre Meinung wurde erfasst.</div>
+      <div class="countdown-ring" id="countdownRing">
+        <svg width="60" height="60" viewBox="0 0 60 60">
+          <circle class="track" cx="30" cy="30" r="26"/>
+          <circle class="fill" id="countdownCircle" cx="30" cy="30" r="26"/>
+        </svg>
+        <div class="countdown-number" id="countdownNumber">5</div>
+      </div>
+    </div>
+
+  </div>
+
+  <script>
+    // ── BroadcastChannel ───────────────────────────
+    const channel = new BroadcastChannel('pr-puls');
+
+    // ── State ──────────────────────────────────────
+    const TOTAL_QUESTIONS = 3;
+    let currentStep = 0;
+    let isTransitioning = false;
+    let currentRunAnswers = {}; // collects answers for current visitor run
+
+    // ── DOM References ─────────────────────────────
+    const slides = document.querySelectorAll('.slide');
+    const progressBar = document.getElementById('progressBar');
+    const stepIndicator = document.getElementById('stepIndicator');
+
+    // ── Raw Data Persistence ──────────────────────
+    function saveRawEntry() {
+      const raw = JSON.parse(localStorage.getItem('pr_puls_raw_data') || '[]');
+      raw.push({
+        timestamp: new Date().toISOString(),
+        ...currentRunAnswers
+      });
+      localStorage.setItem('pr_puls_raw_data', JSON.stringify(raw));
+      currentRunAnswers = {};
+    }
+
+    // ── Navigation ─────────────────────────────────
+    function goToStep(step) {
+      if (isTransitioning) return;
+      isTransitioning = true;
+
+      const currentSlide = slides[currentStep];
+      const nextSlide = slides[step];
+
+      // Animate out
+      currentSlide.classList.remove('active');
+      currentSlide.classList.add('exit-left');
+
+      // After a brief delay, animate in
+      setTimeout(() => {
+        currentSlide.classList.remove('exit-left');
+        nextSlide.classList.add('active');
+        currentStep = step;
+
+        // Update indicators
+        if (step < TOTAL_QUESTIONS) {
+          stepIndicator.textContent = `${step + 1} / ${TOTAL_QUESTIONS}`;
+          stepIndicator.style.opacity = '1';
+          progressBar.style.width = `${((step) / TOTAL_QUESTIONS) * 100}%`;
+        } else {
+          // Thank you screen
+          stepIndicator.style.opacity = '0';
+          progressBar.style.width = '100%';
+        }
+
+        isTransitioning = false;
+      }, 300);
+    }
+
+    // ── Reset Wizard ───────────────────────────────
+    function resetWizard() {
+      slides.forEach(s => {
+        s.classList.remove('active', 'exit-left');
+      });
+      currentStep = 0;
+      slides[0].classList.add('active');
+      stepIndicator.textContent = '1 / 3';
+      stepIndicator.style.opacity = '1';
+      progressBar.style.width = '0%';
+      isTransitioning = false;
+      currentRunAnswers = {};
+    }
+
+    // ── Thank You Countdown ────────────────────────
+    function startCountdown() {
+      const circle = document.getElementById('countdownCircle');
+      const numberEl = document.getElementById('countdownNumber');
+      const circumference = 2 * Math.PI * 26; // r=26
+      circle.style.strokeDasharray = circumference;
+      circle.style.strokeDashoffset = '0';
+
+      let seconds = 5;
+      numberEl.textContent = seconds;
+
+      const interval = setInterval(() => {
+        seconds--;
+        numberEl.textContent = seconds;
+        const offset = circumference * (1 - seconds / 5);
+        circle.style.strokeDashoffset = offset;
+
+        if (seconds <= 0) {
+          clearInterval(interval);
+          resetWizard();
+        }
+      }, 1000);
+    }
+
+    // ── Ripple Effect ──────────────────────────────
+    function createRipple(event, button) {
+      const ripple = document.createElement('span');
+      ripple.classList.add('ripple');
+      const rect = button.getBoundingClientRect();
+      const size = Math.max(rect.width, rect.height);
+      ripple.style.width = ripple.style.height = `${size}px`;
+      ripple.style.left = `${event.clientX - rect.left - size / 2}px`;
+      ripple.style.top = `${event.clientY - rect.top - size / 2}px`;
+      button.appendChild(ripple);
+      ripple.addEventListener('animationend', () => ripple.remove());
+    }
+
+    // ── Event Delegation ───────────────────────────
+    document.querySelector('.wizard').addEventListener('click', (e) => {
+      const btn = e.target.closest('.answer-btn');
+      if (!btn || isTransitioning) return;
+
+      // Ripple
+      createRipple(e, btn);
+
+      // Payload
+      const payload = {
+        frage: btn.dataset.frage,
+        wert: btn.dataset.wert
+      };
+
+      // Collect answer for raw data
+      currentRunAnswers[payload.frage] = payload.wert;
+
+      // Send via BroadcastChannel
+      channel.postMessage(payload);
+      console.log('Gesendet:', payload);
+
+      // Navigate
+      const nextStep = currentStep + 1;
+
+      if (nextStep <= TOTAL_QUESTIONS) {
+        setTimeout(() => {
+          goToStep(nextStep);
+
+          // If we reached thank you screen, save raw data + start countdown
+          if (nextStep === TOTAL_QUESTIONS) {
+            saveRawEntry();
+            setTimeout(startCountdown, 400);
+          }
+        }, 250);
+      }
+    });
+
+    // ── Listen for RESET from Dashboard ────────────
+    channel.addEventListener('message', (event) => {
+      if (event.data && event.data.type === 'RESET') {
+        localStorage.removeItem('pr_puls_raw_data');
+        resetWizard();
+        console.log('RESET empfangen – Wizard zurückgesetzt.');
+      }
+    });
+  </script>
+</body>
+</html>

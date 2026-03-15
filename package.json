@@ -1,0 +1,13 @@
+{
+  "name": "pr-puls-render",
+  "version": "1.0.0",
+  "description": "Interaktives Stimmungsbarometer für Personalrat-Messestand",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "dev": "node server.js"
+  },
+  "dependencies": {
+    "express": "^4.18.2"
+  }
+}

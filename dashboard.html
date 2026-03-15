@@ -1,0 +1,654 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>PR-Puls — Live Dashboard</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js"></script>
+  <style>
+    /* ── Reset & Base ────────────────────────────── */
+    *, *::before, *::after { margin: 0; padding: 0; box-sizing: border-box; }
+
+    :root {
+      --bg: #06060b;
+      --surface: #0f0f18;
+      --card: rgba(255,255,255,0.03);
+      --border: rgba(255,255,255,0.07);
+      --text: #e8e8ed;
+      --text-dim: #6a6a7a;
+      --accent: #6c5ce7;
+      --green: #00cec9;
+      --green-soft: rgba(0,206,201,0.15);
+      --amber: #fdcb6e;
+      --amber-soft: rgba(253,203,110,0.15);
+      --rose: #e17055;
+      --rose-soft: rgba(225,112,85,0.15);
+      --radius: 20px;
+    }
+
+    html, body {
+      height: 100%;
+      font-family: 'Inter', -apple-system, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      overflow: hidden;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    /* ── Background Ambience ─────────────────────── */
+    body::before {
+      content: '';
+      position: fixed;
+      inset: 0;
+      background:
+        radial-gradient(ellipse 70% 50% at 50% 0%, rgba(108,92,231,0.1) 0%, transparent 70%),
+        radial-gradient(ellipse 50% 40% at 0% 100%, rgba(0,206,201,0.06) 0%, transparent 60%),
+        radial-gradient(ellipse 50% 40% at 100% 100%, rgba(225,112,85,0.05) 0%, transparent 60%);
+      pointer-events: none;
+      z-index: 0;
+    }
+
+    /* ── Layout ──────────────────────────────────── */
+    .dashboard {
+      position: relative;
+      z-index: 1;
+      height: 100vh;
+      display: flex;
+      flex-direction: column;
+      padding: 2rem 2.5rem;
+    }
+
+    /* ── Header ──────────────────────────────────── */
+    .header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 2rem;
+    }
+
+    .header-left {
+      display: flex;
+      align-items: center;
+      gap: 1rem;
+    }
+
+    .logo-mark {
+      width: 42px;
+      height: 42px;
+      border-radius: 12px;
+      background: linear-gradient(135deg, var(--accent), var(--green));
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 1.2rem;
+      font-weight: 900;
+      color: #fff;
+      box-shadow: 0 4px 20px rgba(108,92,231,0.3);
+    }
+
+    .header-title {
+      font-size: 1.6rem;
+      font-weight: 800;
+      background: linear-gradient(135deg, #fff 40%, var(--text-dim));
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+    }
+
+    .header-right {
+      display: flex;
+      align-items: center;
+      gap: 1.5rem;
+    }
+
+    .live-badge {
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+      padding: 0.5rem 1rem;
+      border-radius: 100px;
+      background: rgba(0,206,201,0.1);
+      border: 1px solid rgba(0,206,201,0.2);
+    }
+
+    .live-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--green);
+      animation: pulse-live 1.5s ease-in-out infinite;
+    }
+
+    @keyframes pulse-live {
+      0%, 100% { opacity: 1; box-shadow: 0 0 0 0 rgba(0,206,201,0.4); }
+      50% { opacity: 0.8; box-shadow: 0 0 0 6px rgba(0,206,201,0); }
+    }
+
+    .live-text {
+      font-size: 0.8rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.1em;
+      color: var(--green);
+    }
+
+    .total-votes {
+      font-size: 0.9rem;
+      color: var(--text-dim);
+      font-weight: 600;
+    }
+
+    .total-votes span {
+      color: var(--text);
+      font-size: 1.2rem;
+      font-weight: 800;
+    }
+
+    /* ── Charts Grid ─────────────────────────────── */
+    .charts-grid {
+      flex: 1;
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 1.5rem;
+      min-height: 0;
+    }
+
+    .chart-card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 1.5rem;
+      display: flex;
+      flex-direction: column;
+      backdrop-filter: blur(20px);
+      transition: border-color 0.3s ease, box-shadow 0.3s ease;
+      position: relative;
+      overflow: hidden;
+    }
+
+    .chart-card::before {
+      content: '';
+      position: absolute;
+      top: 0;
+      left: 0;
+      right: 0;
+      height: 3px;
+      border-radius: var(--radius) var(--radius) 0 0;
+      opacity: 0.6;
+    }
+
+    .chart-card:nth-child(1)::before { background: linear-gradient(90deg, var(--accent), var(--green)); }
+    .chart-card:nth-child(2)::before { background: linear-gradient(90deg, var(--green), var(--amber)); }
+    .chart-card:nth-child(3)::before { background: linear-gradient(90deg, var(--amber), var(--rose)); }
+
+    .chart-card.flash {
+      border-color: var(--accent) !important;
+      box-shadow: 0 0 30px rgba(108,92,231,0.15) !important;
+    }
+
+    .chart-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 1rem;
+    }
+
+    .chart-title-group {
+      display: flex;
+      align-items: center;
+      gap: 0.7rem;
+    }
+
+    .chart-icon {
+      font-size: 1.5rem;
+    }
+
+    .chart-title {
+      font-size: 1.05rem;
+      font-weight: 700;
+    }
+
+    .chart-votes {
+      font-size: 0.8rem;
+      color: var(--text-dim);
+      font-weight: 600;
+      background: rgba(255,255,255,0.05);
+      padding: 0.3rem 0.7rem;
+      border-radius: 100px;
+    }
+
+    .chart-wrapper {
+      flex: 1;
+      min-height: 0;
+      position: relative;
+    }
+
+    /* ── Legend Row ───────────────────────────────── */
+    .legend-row {
+      display: flex;
+      justify-content: center;
+      gap: 2rem;
+      margin-top: auto;
+      padding-top: 1.2rem;
+    }
+
+    .legend-item {
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+      font-size: 0.8rem;
+      color: var(--text-dim);
+      font-weight: 600;
+    }
+
+    .legend-dot {
+      width: 10px;
+      height: 10px;
+      border-radius: 3px;
+    }
+
+    .legend-dot.green { background: var(--green); }
+    .legend-dot.amber { background: var(--amber); }
+    .legend-dot.rose  { background: var(--rose); }
+
+    /* ── Footer ──────────────────────────────────── */
+    .footer {
+      text-align: center;
+      padding-top: 1.2rem;
+      font-size: 0.75rem;
+      color: var(--text-dim);
+      letter-spacing: 0.05em;
+    }
+
+    /* ── Flash animation for new vote ────────────── */
+    @keyframes vote-flash {
+      0% { opacity: 1; }
+      50% { opacity: 0.5; }
+      100% { opacity: 1; }
+    }
+
+    .vote-flash {
+      animation: vote-flash 0.3s ease;
+    }
+
+    /* ── Admin Controls ──────────────────────────── */
+    .admin-controls {
+      position: fixed;
+      bottom: 1.2rem;
+      right: 1.5rem;
+      display: flex;
+      gap: 0.6rem;
+      z-index: 20;
+    }
+
+    .admin-btn {
+      padding: 0.45rem 1rem;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      background: rgba(255,255,255,0.04);
+      backdrop-filter: blur(12px);
+      color: var(--text-dim);
+      font-family: 'Inter', sans-serif;
+      font-size: 0.75rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.25s ease;
+      letter-spacing: 0.03em;
+    }
+
+    .admin-btn:hover {
+      background: rgba(255,255,255,0.08);
+      color: var(--text);
+      border-color: rgba(255,255,255,0.15);
+    }
+
+    .admin-btn.reset:hover {
+      border-color: var(--rose);
+      color: var(--rose);
+    }
+  </style>
+</head>
+<body>
+
+  <div class="dashboard">
+
+    <!-- Header -->
+    <div class="header">
+      <div class="header-left">
+        <div class="logo-mark">P</div>
+        <div class="header-title">PR-Puls Live</div>
+      </div>
+      <div class="header-right">
+        <div class="live-badge">
+          <div class="live-dot"></div>
+          <span class="live-text">Live</span>
+        </div>
+        <div class="total-votes">Stimmen: <span id="totalVotes">0</span></div>
+      </div>
+    </div>
+
+    <!-- Charts -->
+    <div class="charts-grid">
+
+      <!-- Homeoffice -->
+      <div class="chart-card" id="card-homeoffice">
+        <div class="chart-header">
+          <div class="chart-title-group">
+            <span class="chart-icon">🏠</span>
+            <span class="chart-title">Homeoffice</span>
+          </div>
+          <span class="chart-votes" id="votes-homeoffice">0 Stimmen</span>
+        </div>
+        <div class="chart-wrapper">
+          <canvas id="chart-homeoffice"></canvas>
+        </div>
+      </div>
+
+      <!-- IT-Ausstattung -->
+      <div class="chart-card" id="card-it_ausstattung">
+        <div class="chart-header">
+          <div class="chart-title-group">
+            <span class="chart-icon">💻</span>
+            <span class="chart-title">IT-Ausstattung</span>
+          </div>
+          <span class="chart-votes" id="votes-it_ausstattung">0 Stimmen</span>
+        </div>
+        <div class="chart-wrapper">
+          <canvas id="chart-it_ausstattung"></canvas>
+        </div>
+      </div>
+
+      <!-- Kantine -->
+      <div class="chart-card" id="card-kantine">
+        <div class="chart-header">
+          <div class="chart-title-group">
+            <span class="chart-icon">🍽️</span>
+            <span class="chart-title">Kantine</span>
+          </div>
+          <span class="chart-votes" id="votes-kantine">0 Stimmen</span>
+        </div>
+        <div class="chart-wrapper">
+          <canvas id="chart-kantine"></canvas>
+        </div>
+      </div>
+
+    </div>
+
+    <!-- Legend -->
+    <div class="legend-row">
+      <div class="legend-item"><div class="legend-dot green"></div> Sehr wichtig</div>
+      <div class="legend-item"><div class="legend-dot amber"></div> Neutral</div>
+      <div class="legend-item"><div class="legend-dot rose"></div> Unwichtig</div>
+    </div>
+
+    <div class="footer">PR-Puls · Personalrat Stimmungsbarometer · Lokal &amp; Datensicher</div>
+
+    <!-- Admin Controls -->
+    <div class="admin-controls">
+      <button type="button" class="admin-btn export" id="btnExport" title="CSV Export">📥 Export</button>
+      <button type="button" class="admin-btn reset" id="btnReset" title="Alle Daten löschen">🗑 Reset</button>
+    </div>
+  </div>
+
+  <script>
+    // ── Data Store ─────────────────────────────────
+    const STORAGE_KEY = 'pr_puls_chart_data';
+    const RAW_KEY = 'pr_puls_raw_data';
+
+    const data = {
+      homeoffice:      { sehr_wichtig: 0, neutral: 0, unwichtig: 0 },
+      it_ausstattung:  { sehr_zufrieden: 0, neutral: 0, sehr_unzufrieden: 0 },
+      kantine:         { sehr_wichtig: 0, neutral: 0, unwichtig: 0 },
+    };
+
+    // ── Persistence: Load from localStorage ────────
+    function loadData() {
+      const saved = localStorage.getItem(STORAGE_KEY);
+      if (saved) {
+        try {
+          const parsed = JSON.parse(saved);
+          for (const frage of Object.keys(data)) {
+            if (parsed[frage]) {
+              for (const key of Object.keys(data[frage])) {
+                if (typeof parsed[frage][key] === 'number') {
+                  data[frage][key] = parsed[frage][key];
+                }
+              }
+            }
+          }
+        } catch (e) { console.warn('Fehler beim Laden:', e); }
+      }
+    }
+
+    function saveData() {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
+    }
+
+    // ── Colors ─────────────────────────────────────
+    const COLORS = {
+      green:     'rgba(0, 206, 201, 0.85)',
+      greenBg:   'rgba(0, 206, 201, 0.12)',
+      amber:     'rgba(253, 203, 110, 0.85)',
+      amberBg:   'rgba(253, 203, 110, 0.12)',
+      rose:      'rgba(225, 112, 85, 0.85)',
+      roseBg:    'rgba(225, 112, 85, 0.12)',
+    };
+
+    // ── Chart.js Defaults ──────────────────────────
+    Chart.defaults.font.family = "'Inter', -apple-system, sans-serif";
+    Chart.defaults.color = '#6a6a7a';
+
+    // ── Create Chart ───────────────────────────────
+    function createChart(canvasId, labels) {
+      const ctx = document.getElementById(canvasId).getContext('2d');
+      return new Chart(ctx, {
+        type: 'bar',
+        data: {
+          labels: labels,
+          datasets: [{
+            data: [0, 0, 0],
+            backgroundColor: [COLORS.green, COLORS.amber, COLORS.rose],
+            borderColor: [COLORS.green, COLORS.amber, COLORS.rose],
+            borderWidth: 2,
+            borderRadius: 10,
+            borderSkipped: false,
+            hoverBackgroundColor: [
+              'rgba(0, 206, 201, 1)',
+              'rgba(253, 203, 110, 1)',
+              'rgba(225, 112, 85, 1)',
+            ],
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: {
+            legend: { display: false },
+            tooltip: {
+              backgroundColor: 'rgba(15, 15, 24, 0.95)',
+              titleColor: '#e8e8ed',
+              bodyColor: '#e8e8ed',
+              borderColor: 'rgba(255,255,255,0.1)',
+              borderWidth: 1,
+              cornerRadius: 10,
+              padding: 12,
+              titleFont: { weight: '700', size: 13 },
+              bodyFont: { size: 13 },
+              callbacks: {
+                label: (ctx) => ` ${ctx.parsed.y} Stimmen`
+              }
+            }
+          },
+          scales: {
+            x: {
+              grid: { display: false },
+              ticks: {
+                font: { weight: '600', size: 13 },
+                color: '#8a8a9a',
+              },
+              border: { display: false }
+            },
+            y: {
+              beginAtZero: true,
+              grid: {
+                color: 'rgba(255,255,255,0.04)',
+                drawTicks: false,
+              },
+              ticks: {
+                stepSize: 1,
+                font: { weight: '600', size: 12 },
+                padding: 8,
+                callback: (v) => Number.isInteger(v) ? v : ''
+              },
+              border: { display: false }
+            }
+          },
+          animation: {
+            duration: 600,
+            easing: 'easeOutQuart'
+          },
+          layout: {
+            padding: { top: 10, bottom: 5 }
+          }
+        }
+      });
+    }
+
+    // ── Initialize Charts ──────────────────────────
+    const charts = {
+      homeoffice:     createChart('chart-homeoffice', ['Sehr wichtig', 'Neutral', 'Unwichtig']),
+      it_ausstattung: createChart('chart-it_ausstattung', ['Sehr zufrieden', 'Neutral', 'Sehr unzufrieden']),
+      kantine:        createChart('chart-kantine', ['Sehr wichtig', 'Neutral', 'Unwichtig']),
+    };
+
+    // ── Data Keys per Question ─────────────────────
+    const DATA_KEYS = {
+      homeoffice:     ['sehr_wichtig', 'neutral', 'unwichtig'],
+      it_ausstattung: ['sehr_zufrieden', 'neutral', 'sehr_unzufrieden'],
+      kantine:        ['sehr_wichtig', 'neutral', 'unwichtig'],
+    };
+
+    // ── Update Chart ───────────────────────────────
+    function updateChart(frage, flash) {
+      const d = data[frage];
+      const keys = DATA_KEYS[frage];
+      const chart = charts[frage];
+      chart.data.datasets[0].data = keys.map(k => d[k]);
+      chart.update('active');
+
+      // Update vote count badge
+      const total = keys.reduce((sum, k) => sum + d[k], 0);
+      document.getElementById(`votes-${frage}`).textContent = `${total} Stimme${total !== 1 ? 'n' : ''}`;
+
+      // Update total votes
+      updateTotalVotes();
+
+      // Flash the card
+      if (flash !== false) {
+        const card = document.getElementById(`card-${frage}`);
+        card.classList.add('flash');
+        setTimeout(() => card.classList.remove('flash'), 800);
+      }
+    }
+
+    // ── Total Votes ────────────────────────────────
+    function updateTotalVotes() {
+      let total = 0;
+      for (const frage of Object.keys(data)) {
+        const keys = DATA_KEYS[frage];
+        total += keys.reduce((sum, k) => sum + data[frage][k], 0);
+      }
+      const el = document.getElementById('totalVotes');
+      el.textContent = total;
+      el.classList.add('vote-flash');
+      setTimeout(() => el.classList.remove('vote-flash'), 300);
+    }
+
+    // ── Restore persisted data on load ─────────────
+    loadData();
+    for (const frage of Object.keys(charts)) {
+      updateChart(frage, false);
+    }
+
+    // ── BroadcastChannel Listener ──────────────────
+    const channel = new BroadcastChannel('pr-puls');
+
+    channel.addEventListener('message', (event) => {
+      // Handle RESET event
+      if (event.data && event.data.type === 'RESET') {
+        return; // ignore, already handled locally
+      }
+
+      const { frage, wert } = event.data;
+
+      if (data[frage] && data[frage][wert] !== undefined) {
+        data[frage][wert]++;
+        saveData();
+        updateChart(frage);
+        console.log('Empfangen:', event.data, '→ Aktuell:', data[frage]);
+      } else {
+        console.warn('Unbekannte Nachricht:', event.data);
+      }
+    });
+
+    // ── Admin: Export CSV ──────────────────────────
+    document.getElementById('btnExport').addEventListener('click', (e) => {
+      e.preventDefault();
+      const raw = JSON.parse(localStorage.getItem(RAW_KEY) || '[]');
+      if (raw.length === 0) {
+        alert('Keine Daten zum Exportieren vorhanden.');
+        return;
+      }
+
+      // Build CSV
+      const headers = ['Timestamp', 'Homeoffice', 'IT-Ausstattung', 'Kantine'];
+      const rows = raw.map(entry => [
+        entry.timestamp || '',
+        entry.homeoffice || '',
+        entry.it_ausstattung || '',
+        entry.kantine || ''
+      ]);
+
+      let csv = headers.join(';') + '\n';
+      rows.forEach(row => { csv += row.join(';') + '\n'; });
+
+      // Download
+      const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `pr-puls-export-${new Date().toISOString().slice(0,10)}.csv`;
+      a.click();
+      URL.revokeObjectURL(url);
+    });
+
+    // ── Admin: Reset All ───────────────────────────
+    document.getElementById('btnReset').addEventListener('click', (e) => {
+      e.preventDefault();
+      if (!confirm('Wirklich alles löschen? Alle Stimmen und Rohdaten werden unwiderruflich entfernt.')) return;
+
+      // Reset data object
+      for (const frage of Object.keys(data)) {
+        for (const key of Object.keys(data[frage])) {
+          data[frage][key] = 0;
+        }
+      }
+
+      // Clear localStorage
+      localStorage.removeItem(STORAGE_KEY);
+      localStorage.removeItem(RAW_KEY);
+
+      // Update all charts
+      for (const frage of Object.keys(charts)) {
+        updateChart(frage, false);
+      }
+
+      // Broadcast RESET to input.html
+      channel.postMessage({ type: 'RESET' });
+      console.log('RESET durchgeführt und gesendet.');
+    });
+  </script>
+</body>
+</html>
